@@ -1,0 +1,18 @@
+# macOS Finder metadata. The publish path copies this folder with Finder, which
+# writes .DS_Store into any folder it displays, and AppleDouble ._* onto
+# non-HFS volumes. Neither belongs in a public repository.
+.DS_Store
+._*
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Offline reference-library download dir (VERIFY.md §4 recipe), never commit wheels
+vendored/
+
+# The two report captures VERIFY.md §6 asks the reader to diff
+/r1.txt
+/r2.txt

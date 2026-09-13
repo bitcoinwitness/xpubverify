@@ -1,0 +1,80 @@
+# =============================================================================
+# xpubverify CI, runs the test suite against supported Python versions.
+#
+# Release checklist:
+# Python 3.8-3.13 matrix, python3 test_xpubverify.py, green before tag/release.
+#
+# Actions are pinned to a full commit SHA (supply-chain hygiene), with the
+# version tag in a trailing comment. To bump one, resolve the new SHA with
+#   git ls-remote https://github.com/actions/<name> refs/tags/<vX.Y.Z>
+# and update the SHA and the comment together.
+#
+# The runner is pinned to ubuntu-24.04, not ubuntu-latest, on purpose: the
+# actions/python-versions manifest ships no Ubuntu 26.04 build for Python 3.8 or
+# 3.9, so both jobs' 3.8/3.9 legs would fail the day ubuntu-latest moves to 26.04.
+# When 3.8/3.9 are dropped from the matrix, ubuntu-latest can return.
+#
+# Two jobs:
+#   1. stdlib-only, proves the tool works with zero dependencies (405/406,
+#                     1 SKIPPED for the independent-reference cross-validation)
+#   2. with-reference, installs `embit` (pure-Python, zero deps) from PyPI so
+#                       the cross-validation runs too (405 stdlib + 24 = 429)
+#
+# Both jobs must pass on all supported Python versions before a release.
+# =============================================================================
+
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  stdlib-only:
+    name: stdlib-only, Python ${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run embedded self-test
+        run: python3 xpubverify.py --self-test
+
+      - name: Run test suite (stdlib-only, 405/406 expected, 1 SKIP)
+        run: python3 test_xpubverify.py
+
+  with-reference:
+    name: with embit reference, Python ${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install reference library for cross-validation
+        run: pip install embit==0.8.0
+
+      - name: Run test suite (full 429 checks, 405 stdlib + 24 cross-val)
+        run: python3 test_xpubverify.py
